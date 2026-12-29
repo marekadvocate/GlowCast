@@ -3,6 +3,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/GlowCast.app"
 
+# Newer Command Line Tools ship a macOS 27+ SDK whose SwiftUI needs a macro plugin
+# that only full Xcode includes. Without it, build against the newest older SDK.
+DEV="$(xcode-select -p)"
+if [ -z "${SDKROOT:-}" ] && [[ "$DEV" == *CommandLineTools* ]] \
+    && [ ! -e "$DEV/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]; then
+    SDK="$(ls -d "$DEV"/SDKs/MacOSX*.*.sdk 2>/dev/null \
+        | awk -F'MacOSX' '{ if ($NF + 0 < 27) print }' | sort -V | tail -1)"
+    if [ -n "$SDK" ]; then
+        export SDKROOT="$SDK"
+        echo "==> using $(basename "$SDK") (no SwiftUI macro plugin in Command Line Tools)"
+    fi
+fi
+
 echo "==> building release"
 swift build -c release --package-path "$ROOT"
 BIN="$ROOT/.build/release/GlowCast"
