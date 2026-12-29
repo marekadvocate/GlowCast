@@ -39,7 +39,7 @@ final class DriverEngine {
         let s = settingsProvider()
         let time = Date().timeIntervalSince(startTime)
         func colors(_ count: Int) -> [RGBColor] {
-            Animator.colors(mode: s.mode, base: s.color, brightness: s.brightness,
+            Animator.colors(mode: s.mode, base: s.color, lower: s.lowerColor, brightness: s.brightness,
                             speed: s.speed, on: s.isOn, time: time, ledCount: count)
         }
         if hid.state == .connected {

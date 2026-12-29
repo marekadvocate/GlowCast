@@ -9,6 +9,7 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var statusText: String = "Searching for a QuadCast mic…"
+    @Published var colorZone: ColorZone = .both
     @Published var needsPermission = false
     @Published var deviceConnected = false
 
@@ -65,6 +66,14 @@ final class AppModel: ObservableObject {
     func setLaunchAtLogin(_ on: Bool) {
         settings.launchAtLogin = on
         LoginItemManager.setEnabled(on)
+    }
+
+    /// Applies a color to the selected zone and shows it as a solid color.
+    func pickColor(_ hex: String) {
+        var s = settings
+        s.setHex(hex, for: colorZone)
+        s.mode = .solid
+        settings = s
     }
 
     func applyPreset(_ hex: String) {

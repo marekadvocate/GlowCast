@@ -30,6 +30,18 @@ public struct RGBColor: Equatable, Sendable {
         return RGBColor(r: s(r), g: s(g), b: s(b))
     }
 
+    /// Hue and saturation in 0...1 (hue is 0 for grays).
+    public var hueSaturation: (hue: Double, saturation: Double) {
+        let (r, g, b) = (Double(self.r), Double(self.g), Double(self.b))
+        let high = max(r, g, b), delta = high - min(r, g, b)
+        guard delta > 0 else { return (0, 0) }
+        let h: Double
+        if high == r { h = (g - b) / delta }
+        else if high == g { h = (b - r) / delta + 2 }
+        else { h = (r - g) / delta + 4 }
+        return ((h < 0 ? h + 6 : h) / 6, delta / high)
+    }
+
     /// HSV with hue/saturation/value in 0...1.
     public init(hue: Double, saturation: Double, value: Double) {
         let h = (hue.truncatingRemainder(dividingBy: 1.0) + 1.0)
