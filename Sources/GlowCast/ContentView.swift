@@ -179,7 +179,10 @@ private struct PowerAndHeroSection: View {
         HStack(spacing: 12) {
             // Color hero circle
             Circle()
-                .fill(currentColor)
+                .fill(LinearGradient(stops: [
+                    .init(color: currentColor, location: 0.5),
+                    .init(color: Color(model.settings.lowerColor), location: 0.5),
+                ], startPoint: .top, endPoint: .bottom))
                 .frame(width: 44, height: 44)
                 .overlay(
                     Circle()
@@ -230,15 +233,84 @@ private struct ColorPaletteSection: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title: "Colors", icon: "paintpalette")
 
+            Picker("Zone", selection: $model.colorZone) {
+                Text("Both").tag(ColorZone.both)
+                Text("Upper").tag(ColorZone.upper)
+                Text("Lower").tag(ColorZone.lower)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
             LazyVGrid(columns: columns, spacing: 5) {
                 ForEach(basicPalette) { entry in
                     ColorSwatch(entry: entry)
                         .environmentObject(model)
                 }
             }
+
+            CustomColorPicker()
+                .environmentObject(model)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Custom color
+
+/// Inline hue/saturation field plus a hex box. It stays inside the popover, so no
+/// separate color panel can steal focus and close it. Brightness has its own slider.
+private struct CustomColorPicker: View {
+    @EnvironmentObject var model: AppModel
+    @State private var hexText = ""
+    @FocusState private var hexFocused: Bool
+
+    private var shownHex: String {
+        model.settings.hex(for: model.colorZone) ?? model.settings.colorHex
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            GeometryReader { geo in
+                let hs = (GlowCastCore.RGBColor(hex: shownHex) ?? .black).hueSaturation
+                ZStack {
+                    LinearGradient(colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 1, brightness: 1) },
+                                   startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom)
+                    Circle()
+                        .strokeBorder(.white, lineWidth: 2)
+                        .shadow(radius: 1)
+                        .frame(width: 12, height: 12)
+                        .position(x: hs.hue * geo.size.width, y: (1 - hs.saturation) * geo.size.height)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    // Stop short of 1: hue 1 wraps to red and would jump the marker left.
+                    let hue = min(0.999, max(0, drag.location.x / geo.size.width))
+                    let sat = 1 - min(1, max(0, drag.location.y / geo.size.height))
+                    hexFocused = false
+                    model.pickColor(GlowCastCore.RGBColor(hue: hue, saturation: sat, value: 1).hexString)
+                })
+            }
+            .frame(height: 44)
+            .help("Drag to pick any color")
+
+            TextField("Hex", text: $hexText)
+                .textFieldStyle(.roundedBorder)
+                .font(.caption.monospaced())
+                .frame(width: 70)
+                .focused($hexFocused)
+                .onSubmit(applyHex)
+                .help("Type a hex color and press Return")
+        }
+        .onAppear { hexText = "#" + shownHex }
+        .onChange(of: shownHex) { hexText = "#" + $0 }
+    }
+
+    private func applyHex() {
+        if let color = GlowCastCore.RGBColor(hex: hexText) { model.pickColor(color.hexString) }
+        hexText = "#" + shownHex   // tidy valid input, undo invalid input
     }
 }
 
@@ -249,7 +321,7 @@ private struct ColorSwatch: View {
     @State private var isHovered = false
 
     private var isSelected: Bool {
-        model.settings.colorHex.lowercased() == entry.hex.lowercased()
+        model.settings.hex(for: model.colorZone)?.lowercased() == entry.hex.lowercased()
             && model.settings.mode == .solid
     }
 
@@ -260,8 +332,7 @@ private struct ColorSwatch: View {
     var body: some View {
         Button {
             withAnimation(.easeInOut(duration: 0.15)) {
-                model.settings.colorHex = entry.hex
-                model.settings.mode = .solid
+                model.pickColor(entry.hex)
             }
         } label: {
             ZStack {

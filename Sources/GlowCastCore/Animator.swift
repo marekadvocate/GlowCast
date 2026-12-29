@@ -16,32 +16,37 @@ public enum Animator {
         return slow + (fast - slow) * s
     }
 
-    public static func colors(mode: LightingMode, base: RGBColor, brightness: Int,
+    public static func colors(mode: LightingMode, base: RGBColor, lower: RGBColor? = nil, brightness: Int,
                               speed: Int, on: Bool,
-                              time: Double) -> [RGBColor] {
-        let n = QS2SProtocol.ledCount
+                              time: Double,
+                              ledCount n: Int = QS2SProtocol.ledCount) -> [RGBColor] {
         guard on else { return Array(repeating: .black, count: n) }
         let period = period(forSpeed: speed, mode: mode)
+        /// Base color per LED: first half is the upper zone, second half the lower.
+        func scaledBase(_ brightness: Int) -> [RGBColor] {
+            let u = base.scaled(brightness: brightness)
+            let l = (lower ?? base).scaled(brightness: brightness)
+            return (0..<n).map { $0 < n / 2 ? u : l }
+        }
 
         switch mode {
         case .solid:
-            return Array(repeating: base.scaled(brightness: brightness), count: n)
+            return scaledBase(brightness)
 
         case .breathing:
             let factor = (1 - cos(2 * .pi * time / period)) / 2
             let eff = Int(Double(brightness) * factor)
-            return Array(repeating: base.scaled(brightness: eff), count: n)
+            return scaledBase(eff)
 
         case .pulse:
             // sharper than breathing: square the curve
             let raw = (1 - cos(2 * .pi * time / period)) / 2
             let eff = Int(Double(brightness) * raw * raw)
-            return Array(repeating: base.scaled(brightness: eff), count: n)
+            return scaledBase(eff)
 
         case .strobe:
             let phase = (time / period).truncatingRemainder(dividingBy: 1.0)
-            let color = phase < 0.5 ? base.scaled(brightness: brightness) : .black
-            return Array(repeating: color, count: n)
+            return phase < 0.5 ? scaledBase(brightness) : Array(repeating: .black, count: n)
 
         case .cycle:
             let hue = (time / period).truncatingRemainder(dividingBy: 1.0)
@@ -60,7 +65,8 @@ public enum Animator {
             return (0..<n).map { i in
                 let phase = Double(i) / Double(n) - time / period
                 let factor = (1 + cos(2 * .pi * phase)) / 2
-                return base.scaled(brightness: Int(Double(brightness) * factor))
+                let color = i < n / 2 ? base : lower ?? base
+                return color.scaled(brightness: Int(Double(brightness) * factor))
             }
 
         case .fire:
@@ -81,7 +87,7 @@ public enum Animator {
             let red  = RGBColor(r: 255, g: 0, b: 0).scaled(brightness: brightness)
             let blue = RGBColor(r: 0, g: 0, b: 255).scaled(brightness: brightness)
             return (0..<n).map { i in
-                if i < 54 {
+                if i < n / 2 {
                     return firstHalfRed ? red : blue
                 } else {
                     return firstHalfRed ? blue : red
