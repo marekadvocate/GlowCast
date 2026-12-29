@@ -8,29 +8,43 @@ final class AppModel: ObservableObject {
             store.save(settings)
         }
     }
-    @Published var statusText: String = "Searching for QuadCast 2 S…"
+    @Published var statusText: String = "Searching for a QuadCast mic…"
     @Published var needsPermission = false
     @Published var deviceConnected = false
 
     private let store: SettingsStore
     private let hid = HIDDevice()
-    private lazy var engine = DriverEngine(hid: hid)
+    private let quadCastS = QuadCastSDevice()
+    private lazy var engine = DriverEngine(hid: hid, quadCastS: quadCastS)
 
     init(store: SettingsStore = .standard) {
         self.store = store
         self.settings = store.load()
 
-        hid.onStateChange = { [weak self] st in self?.apply(st) }
+        hid.onStateChange = { [weak self] _ in self?.deviceChanged() }
+        quadCastS.onStateChange = { [weak self] _ in self?.deviceChanged() }
         engine.settingsProvider = { [weak self] in self?.settings ?? .default }
 
         hid.start()
         engine.start()
     }
 
-    private func apply(_ state: HIDDevice.State) {
+    /// Shows whichever mic is connected; otherwise the first problem worth reporting.
+    private func deviceChanged() {
+        engine.reschedule()
+        if hid.state == .connected {
+            apply(.connected, name: "QuadCast 2 S")
+        } else if quadCastS.state == .connected {
+            apply(.connected, name: "QuadCast S")
+        } else {
+            apply(hid.state != .disconnected ? hid.state : quadCastS.state, name: "")
+        }
+    }
+
+    private func apply(_ state: HIDDevice.State, name: String) {
         switch state {
         case .connected:
-            statusText = "QuadCast 2 S connected"
+            statusText = "\(name) connected"
             needsPermission = false
             deviceConnected = true
         case .disconnected:

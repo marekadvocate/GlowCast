@@ -18,8 +18,8 @@ public enum Animator {
 
     public static func colors(mode: LightingMode, base: RGBColor, brightness: Int,
                               speed: Int, on: Bool,
-                              time: Double) -> [RGBColor] {
-        let n = QS2SProtocol.ledCount
+                              time: Double,
+                              ledCount n: Int = QS2SProtocol.ledCount) -> [RGBColor] {
         guard on else { return Array(repeating: .black, count: n) }
         let period = period(forSpeed: speed, mode: mode)
 
@@ -81,7 +81,7 @@ public enum Animator {
             let red  = RGBColor(r: 255, g: 0, b: 0).scaled(brightness: brightness)
             let blue = RGBColor(r: 0, g: 0, b: 255).scaled(brightness: brightness)
             return (0..<n).map { i in
-                if i < 54 {
+                if i < n / 2 {
                     return firstHalfRed ? red : blue
                 } else {
                     return firstHalfRed ? blue : red

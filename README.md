@@ -1,6 +1,7 @@
 # GlowCast
 
-A native macOS **menu-bar app** to control **HyperX QuadCast 2 S** RGB lighting on macOS:
+A native macOS **menu-bar app** to control **HyperX QuadCast 2 S** and original **QuadCast S**
+(`0951:171f`) RGB lighting on macOS:
 solid color, brightness, and software animations (breathing, cycle, rainbow, strobe, pulse, wave,
 fire, police, party).
 
@@ -26,6 +27,9 @@ presets, and toggle **Launch at login**.
   `[0x44, 0x02, idx, … 108 RGB triples]` via `IOHIDDeviceSetReport` (report id 0, 64 bytes).
 - Verified on hardware: **write-only works** (no response reads needed) and **no Input
   Monitoring permission** was required for the signed `.app` opening the vendor collection.
+- The original QuadCast S (`0951:171f`) has two color zones (upper/lower) and a different
+  protocol. macOS attaches no HID driver to its lighting interface, so GlowCast sends feature
+  reports through IOUSBHost, at ~18 Hz. Tapping the mic to mute turns its lights off.
 - Animations are produced in software (the device exposes only solid mode).
 
 ## Develop
